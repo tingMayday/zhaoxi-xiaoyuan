@@ -48,7 +48,7 @@ const stats = computed(() => [
   { label: '今日热量缺口', value: series.value?.deficit == null ? '—' : `${series.value.deficit} kcal` },
 ]);
 
-const { loading, loadError, load, retry } = usePageLoad(async () => {
+const { loading, loadError, load, retry, softLoad } = usePageLoad(async () => {
   const [nextSeries, plan] = await Promise.all([fetchSeries(), fetchWeekPlan()]);
   series.value = nextSeries;
   week.forEach((item) => { item.title = ''; item.detail = ''; });
@@ -76,7 +76,7 @@ async function saveLog(payload: { weight: string; fat: string; intake: string; m
       intakeKcal: optionalNumber(payload.intake),
       exerciseMin: optionalNumber(payload.minutes),
     });
-    await load();
+    await softLoad();
   } catch (err) {
     error.value = err instanceof Error ? err.message : '没有记下';
     throw err;
@@ -92,7 +92,7 @@ async function saveProfile(payload: { start: string; target: string; startDate: 
       startDate: payload.startDate,
       targetIntakeKcal: Number(payload.intake),
     });
-    await load();
+    await softLoad();
   } catch (err) {
     error.value = err instanceof Error ? err.message : '没有保存';
     throw err;
@@ -101,6 +101,6 @@ async function saveProfile(payload: { start: string; target: string; startDate: 
 
 async function saveWeek() {
   await saveWeekPlan(week.map((item, index) => ({ weekday: index + 1, title: item.title, detail: item.detail })).filter((item) => item.title.trim()));
-  await load();
+  await softLoad();
 }
 </script>

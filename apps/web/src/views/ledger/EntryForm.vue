@@ -23,6 +23,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
+import { ElMessage } from 'element-plus';
 import Field from '../../components/Field.vue';
 import { bindDraft, zonedToday } from '../../utils';
 
@@ -37,9 +38,15 @@ const form = reactive({ occurredOn: '', direction: 'expense' as 'income' | 'expe
 bindDraft('zhaoxi-draft-ledger', form);
 const matching = computed(() => props.categories.filter((item) => item.kind === form.direction));
 
-watch([() => props.month, matching], () => {
+function defaultDate() {
   const today = zonedToday();
-  if (!form.occurredOn) form.occurredOn = today.startsWith(props.month) ? today : `${props.month}-01`;
+  return today.startsWith(props.month) ? today : `${props.month}-01`;
+}
+
+watch([() => props.month, matching], () => {
+  if (!form.occurredOn || !form.occurredOn.startsWith(props.month)) {
+    form.occurredOn = defaultDate();
+  }
   if (!matching.value.some((item) => item.id === form.categoryId)) {
     form.categoryId = matching.value[0]?.id || '';
   }
@@ -52,11 +59,27 @@ function setDirection(next: 'income' | 'expense') {
 }
 
 async function submit() {
+  if (!form.occurredOn) {
+    ElMessage.warning('请选择日期');
+    return;
+  }
+  if (!form.amount.trim()) {
+    ElMessage.warning('请填写金额');
+    return;
+  }
+  if (!form.categoryId) {
+    ElMessage.warning('请选择分类');
+    return;
+  }
   busy.value = true;
   try {
     await props.save({ ...form });
     form.amount = '';
     form.note = '';
+    ElMessage.success('已记下');
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '没有记下';
+    if (message) ElMessage.error(message);
   } finally {
     busy.value = false;
   }

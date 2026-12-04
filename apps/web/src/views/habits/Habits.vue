@@ -37,7 +37,7 @@ const doneCount = computed(() => data.value?.habits.filter((habit) => {
   return value >= habit.dailyTarget;
 }).length || 0);
 
-const { loading, loadError, load, retry } = usePageLoad(async () => {
+const { loading, loadError, load, retry, softLoad } = usePageLoad(async () => {
   data.value = await listHabits();
 });
 
@@ -54,7 +54,7 @@ async function setValue(id: string, value: number) {
     if (!ok) return;
   }
   await saveHabitLog(id, data.value.today, value);
-  await load();
+  await softLoad();
 }
 
 async function create(payload: { name: string; kind: Habit['kind']; target: string; unit: string }) {

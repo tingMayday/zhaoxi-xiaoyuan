@@ -466,10 +466,14 @@
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 14px;
   margin-top: 4px;
+  align-items: stretch;
 
   article {
     @include surface-card;
     --panel-tone: #3d6b8a;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
     padding: 10px 10px 14px;
     border-radius: 18px;
     transition: transform 0.14s ease, border-color 0.14s ease;
@@ -478,10 +482,50 @@
       transform: translateY(-2px);
       border-color: color-mix(in srgb, var(--panel-tone) 34%, var(--line));
     }
+
+    .el-button {
+      margin-top: auto;
+      align-self: flex-start;
+    }
   }
 
-  h2 { margin: 10px 0 0; font-size: 17px; }
-  p { margin: 4px 0; }
+  .media-card-body {
+    display: grid;
+    gap: 4px;
+    margin: 10px 0 12px;
+    min-width: 0;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  p { margin: 0; }
+
+  .media-card-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .media-card-note {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    min-height: calc(1.45em * 2);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.45;
+    word-break: break-word;
+  }
 }
 
 .surface .wall article {

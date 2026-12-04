@@ -2,9 +2,11 @@
   <div v-if="view === 'wall'" class="wall">
     <article v-for="item in items" :key="item.id" class="media-card" @click="$emit('edit', item.id)">
       <img class="cover" :src="coverOf(item.kind, item.coverUrl)" :alt="item.title" />
-      <h2>{{ item.title }}</h2>
-      <p class="muted">{{ kindLabel[item.kind] }} · {{ statusLabel[item.status] }} · {{ item.rating ? `${item.rating} 星` : '未评分' }}</p>
-      <p v-if="item.note">{{ item.note }}</p>
+      <div class="media-card-body">
+        <h2>{{ item.title }}</h2>
+        <p class="muted media-card-meta">{{ kindLabel[item.kind] }} · {{ statusLabel[item.status] }} · {{ item.rating ? `${item.rating} 星` : '未评分' }}</p>
+        <p class="media-card-note">{{ item.note || ' ' }}</p>
+      </div>
       <el-button class="btn-danger" round @click.stop="$emit('remove', item.id)">删除</el-button>
     </article>
   </div>

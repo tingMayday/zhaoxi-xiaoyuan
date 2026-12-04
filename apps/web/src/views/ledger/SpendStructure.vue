@@ -1,6 +1,5 @@
 <template>
   <section class="ledger-block tone-spend">
-    <span class="panel-corner" :aria-label="rows.length + ' 类'">{{ rows.length }}</span>
     <div class="page-head">
       <h2>消费结构</h2>
     </div>
@@ -46,7 +45,7 @@ const option = computed<EChartsCoreOption>(() => ({
       return `${item.name}<br/>¥${yuan(cents)} · ${share}%`;
     },
   },
-  grid: { left: 72, right: 72, top: 8, bottom: 8 },
+  grid: { left: 64, right: 128, top: 8, bottom: 8, containLabel: false },
   xAxis: {
     type: 'value',
     axisLabel: { show: false },
@@ -59,7 +58,7 @@ const option = computed<EChartsCoreOption>(() => ({
     data: rows.value.map((item) => item.name),
     axisTick: { show: false },
     axisLine: { show: false },
-    axisLabel: { color: muted, fontSize: 13 },
+    axisLabel: { color: muted, fontSize: 13, width: 56, overflow: 'truncate' },
   },
   series: [{
     type: 'bar',
@@ -72,6 +71,7 @@ const option = computed<EChartsCoreOption>(() => ({
     label: {
       show: true,
       position: 'right',
+      distance: 8,
       color: ink,
       fontSize: 12,
       formatter: (params: unknown) => {

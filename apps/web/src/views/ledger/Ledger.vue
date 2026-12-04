@@ -21,8 +21,7 @@
         :used-ratio="summary?.usedRatio ?? null"
         :remaining-cents="summary?.remainingCents ?? null"
         :has-budget="summary?.totalBudgetCents != null"
-        :save-categories="saveCategoryBudgets"
-        @save="saveBudget"
+        :save-budgets="saveBudgets"
       />
 
       <section class="ledger-block tone-spend">
@@ -147,20 +146,18 @@ async function softLoad() {
   await fetchAll();
 }
 
-async function saveBudget(key: string, raw: string) {
-  const amountCents = centsFromYuanAllowZero(raw);
-  if (amountCents == null) return;
-  await postBudget({ yearMonth: month.value, categoryKey: key, amountCents });
-  await softLoad();
-}
-
-async function saveCategoryBudgets(items: { key: string; raw: string }[]) {
-  const payload = items
-    .map((item) => ({ key: item.key, amountCents: centsFromYuanAllowZero(item.raw) }))
-    .filter((item): item is { key: string; amountCents: number } => item.amountCents != null);
-  for (const item of payload) {
-    await postBudget({ yearMonth: month.value, categoryKey: item.key, amountCents: item.amountCents });
+async function saveBudgets(payload: { total: string; categories: { key: string; raw: string }[] }) {
+  const jobs: Promise<unknown>[] = [];
+  const totalCents = centsFromYuanAllowZero(payload.total);
+  if (totalCents != null) {
+    jobs.push(postBudget({ yearMonth: month.value, categoryKey: 'total', amountCents: totalCents }));
   }
+  for (const item of payload.categories) {
+    const amountCents = centsFromYuanAllowZero(item.raw);
+    if (amountCents == null) continue;
+    jobs.push(postBudget({ yearMonth: month.value, categoryKey: item.key, amountCents }));
+  }
+  if (jobs.length) await Promise.all(jobs);
   await softLoad();
 }
 
@@ -171,6 +168,10 @@ async function create(payload: { occurredOn: string; direction: 'income' | 'expe
     error.value = '请填写大于 0 的金额';
     throw new Error(error.value);
   }
+  if (!payload.categoryId) {
+    error.value = '请选择分类';
+    throw new Error(error.value);
+  }
   try {
     await createTransaction({
       occurredOn: payload.occurredOn,
@@ -179,6 +180,8 @@ async function create(payload: { occurredOn: string; direction: 'income' | 'expe
       categoryId: payload.categoryId,
       note: payload.note,
     });
+    const nextMonth = payload.occurredOn.slice(0, 7);
+    if (nextMonth && nextMonth !== month.value) month.value = nextMonth;
     await softLoad();
   } catch (err) {
     error.value = err instanceof Error ? err.message : '没有记下';

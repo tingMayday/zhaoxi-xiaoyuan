@@ -2,23 +2,17 @@
   <section class="ledger-block tone-remind">
     <div class="page-head">
       <h2>预算</h2>
-      <el-button class="btn-soft" round @click="openDialog">
-        分类预算
-        <em v-if="setCount" class="budget-chip-count">{{ setCount }}</em>
-      </el-button>
+      <el-button class="btn-soft" round @click="openDialog">设置预算</el-button>
     </div>
 
     <div class="budget-board" :class="[statusTone, { empty: !hasBudget }]">
       <div class="budget-total">
         <span class="budget-kicker">本月总额</span>
-        <el-input
-          class="budget-input"
-          :model-value="modelValue"
-          inputmode="decimal"
-          placeholder="未设置"
-          @update:model-value="$emit('update:modelValue', $event)"
-          @change="$emit('save', 'total', $event)"
-        />
+        <button type="button" class="budget-amount" @click="openDialog">
+          <span class="budget-currency">¥</span>
+          <strong>{{ totalDisplay }}</strong>
+          <span class="budget-edit-hint">设置</span>
+        </button>
         <div class="budget-status" :class="statusTone">
           <strong>{{ statusTitle }}</strong>
           <p>{{ statusDetail }}</p>
@@ -47,12 +41,16 @@
 
     <el-dialog
       v-model="open"
-      title="分类预算"
+      title="设置预算"
       width="min(520px, 94vw)"
       :close-on-click-modal="false"
       @closed="onClosed"
     >
-      <p class="muted budget-dialog-hint">为各支出分类单独设限额；留空表示先不设。全部改完后点确认保存。</p>
+      <p class="muted budget-dialog-hint">先设本月总额，再按需给各支出分类限额；留空表示先不设。全部改完后点确认保存。</p>
+      <Field label="本月总额" class="budget-total-field">
+        <el-input v-model="totalDraft" inputmode="decimal" placeholder="0" />
+      </Field>
+      <h3 class="budget-dialog-sub">分类限额</h3>
       <div class="budget-grid">
         <Field v-for="item in categories" :key="item.id" :label="item.name">
           <el-input v-model="drafts[item.id]" inputmode="decimal" placeholder="未设置" />
@@ -83,18 +81,19 @@ const props = defineProps<{
   usedRatio: number | null;
   remainingCents: number | null;
   hasBudget: boolean;
-  saveCategories: (items: { key: string; raw: string }[]) => Promise<void>;
-}>();
-defineEmits<{
-  'update:modelValue': [value: string];
-  save: [key: string, raw: string];
+  saveBudgets: (payload: { total: string; categories: { key: string; raw: string }[] }) => Promise<void>;
 }>();
 
 const open = ref(false);
 const busy = ref(false);
 const error = ref('');
+const totalDraft = ref('');
 const drafts = reactive<Record<string, string>>({});
 
+const totalDisplay = computed(() => {
+  const cents = props.hasBudget ? Math.round(Number(props.modelValue || 0) * 100) : 0;
+  return yuan(Number.isFinite(cents) ? cents : 0);
+});
 const usedPercent = computed(() => Math.round((props.usedRatio || 0) * 100));
 const isOver = computed(() => props.hasBudget && (props.usedRatio || 0) >= 1);
 const remainAbs = computed(() => Math.abs(props.remainingCents ?? 0));
@@ -123,15 +122,13 @@ const statusTitle = computed(() => {
   return '进度正常';
 });
 const statusDetail = computed(() => {
-  if (!props.hasBudget) return '填好本月总额后，这里会提示花得稳不稳。';
+  if (!props.hasBudget) return '点右上角设置预算后，这里会提示花得稳不稳。';
   if (isOver.value) return `已超出 ¥${yuan(remainAbs.value)}，本月支出偏紧，留意一下大额开销。`;
   if (usedPercent.value >= 80) return `还剩 ¥${yuan(remainAbs.value)}（${remainPercent.value}%），后面几天可以收一收。`;
   if (usedPercent.value >= 50) return `已用一半多，还剩 ¥${yuan(remainAbs.value)} 可以支配。`;
   if (usedPercent.value === 0) return '这个月还没怎么动预算，慢慢记就好。';
   return `花得比较稳，还剩 ¥${yuan(remainAbs.value)}（${remainPercent.value}%）。`;
 });
-const setCount = computed(() => props.categories.filter((item) => item.budgetCents != null).length);
-
 const ringOption = computed<EChartsCoreOption>(() => {
   const colors = ringColors.value;
   const used = props.hasBudget ? Math.min(Math.max(usedPercent.value, 0), 100) : 0;
@@ -173,6 +170,7 @@ const ringOption = computed<EChartsCoreOption>(() => {
 });
 
 function syncDrafts() {
+  totalDraft.value = props.modelValue || '';
   for (const key of Object.keys(drafts)) delete drafts[key];
   for (const item of props.categories) {
     drafts[item.id] = item.budgetCents == null ? '' : String(item.budgetCents / 100);
@@ -196,13 +194,13 @@ function cancel() {
 
 async function confirm() {
   error.value = '';
-  const items = props.categories.map((item) => ({
+  const categories = props.categories.map((item) => ({
     key: item.id,
     raw: (drafts[item.id] ?? '').trim(),
   }));
   busy.value = true;
   try {
-    await props.saveCategories(items);
+    await props.saveBudgets({ total: totalDraft.value.trim(), categories });
     open.value = false;
   } catch (err) {
     error.value = err instanceof Error ? err.message : '没有保存';
